@@ -24,7 +24,7 @@
 ---
 
 ## 3. Domain Coverage & Score Ledger (`Full Compliance` Mode)
-> Formula: `Score = PASS / (PASS + FAIL) * 100%`. Report `N/A` (including Viewport Profile exclusions) and `UNVERIFIED` separately. In Full Compliance, score with the atomic Rule IDs in `references/mcui-gap-closure-rules.md` §3 (MCUI-FM/KB/FOC/SRF/DAT/LOC/SYS/SEM): each Rule ID contributes at most 1 to its domain denominator, FAIL lists every failing selector, zero instances is `N/A`, and static-only evidence for an interaction rule is `UNVERIFIED` (blocks sign-off when P0-capable).
+> Formula: `Score = PASS / (PASS + FAIL) * 100%`. Report `N/A` (including Viewport Profile exclusions) and `UNVERIFIED` separately. In Full Compliance, score with the atomic Rule IDs in `references/mcui-gap-closure-rules.md` §3 (MCUI-FM/VIS/NAV/KB/FOC/SRF/DAT/LOC/SYS/GOV/SEM): each Rule ID contributes at most 1 to its domain denominator, FAIL lists every failing selector, zero instances is `N/A`, and static-only evidence for an interaction rule is `UNVERIFIED` (blocks sign-off when P0-capable). Every domain (D1–D7) carries at least 4 atomic Rule IDs, so no domain score rests on a single pattern.
 
 | Audit Domain | PASS | FAIL | UNVERIFIED | N/A (Profile / Absent) | Score (%) | Blocking Gate Status |
 |---|---|---|---|---|---|---|
@@ -59,7 +59,7 @@
 | 3. Data & Overflow (`0`, `1`, `50+`, `10k`, `120-char`, Tall diacritics) | `PASS` / `FAIL` / `UNVERIFIED` | [e.g., Thai stacked marks clipped by `2px` inside `.status-pill`] |
 | 4. Network & Async (`>500ms` skeleton, Race switch, `4xx/429/500`) | `PASS` / `FAIL` / `UNVERIFIED` | [e.g., Rapid tab switch aborts stale fetch cleanly; `CLS = 0.02`] |
 | 5. Viewport & Scroll Sweep (`__runModCraftProbe` summary) | `PASS` / `FAIL` / `UNVERIFIED` | [e.g., Sweep complete; `0` overflow, usable sticky height `68%`] |
-| 6. Probe Manual-Required Set (`manualRequired` / `UNVERIFIED_NEEDS_INTERACTION`) | `UNVERIFIED` until exercised | [List every probe `manualRequired` item verbatim (composite key maps, 1.4.13 hover-bridge, post-delete focus, 2.4.11 Tab walk, 2.5.3 label-in-name, captions, 2.2.1 timeout) with the live exercise still owed; `ASSISTED_CHECK` items go here too] |
+| 6. Probe Manual-Required Set (`manualRequired` / `UNVERIFIED_NEEDS_INTERACTION`) | `UNVERIFIED` until exercised | [List every probe `manualRequired` item verbatim (composite key maps, 1.4.13 hover-bridge, post-delete focus, 2.4.11 Tab walk, chart data-table accuracy, 1.4.12 text spacing without the opt-in destructive run, captions, 2.2.1 timeout) with the live exercise still owed; `ASSISTED_CHECK` items go here too. Automated static checks (KB-01 Tab-stop count, KB-04 segmented, FOC-05 label-in-name, DAT-02 SVG text overlap, DAT-03 sticky ratio) are reported in the probe summary, not here] |
 
 ---
 

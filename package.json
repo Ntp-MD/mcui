@@ -1,0 +1,14 @@
+{
+  "name": "mcui",
+  "version": "1.0.0",
+  "private": true,
+  "description": "MCUI — Mod Craft UI: UX/UI skill pack and evidence-based audit standard",
+  "license": "MIT",
+  "scripts": {
+    "check": "node --check scripts/mcui-audit-probe.js && node -e \"JSON.parse(require('fs').readFileSync('assets/mcui-edge-case-payloads.json','utf8')); console.log('payloads JSON ok')\"",
+    "test": "node --test tests/probe.spec.js"
+  },
+  "devDependencies": {
+    "jsdom": "^26.0.0"
+  }
+}

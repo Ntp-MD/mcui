@@ -7,16 +7,29 @@
  * references/mcui-gap-closure-rules.md:
  *  1. Target size uses the input + <label> bounding union, so visually
  *     hidden native inputs under styled labels are not false FAILs.
+ *     Visually hidden inputs (off-screen, opacity 0, sr-only clipped,
+ *     <= 2x2px) union only the visible <label> rects (MCUI-BUG-01).
  *  2. Visible text never trusts innerText on form controls (reads .value),
- *     and aria-hidden="true" subtrees are stripped before label checks.
+ *     and aria-hidden="true" subtrees are stripped before label checks,
+ *     including inside aria-labelledby references (MCUI-BUG-03).
  *  3. Desktop targets under 24px get the WCAG 2.5.8 spacing-circle test
- *     before being flagged.
+ *     before being flagged: center-to-center >= 24px against another
+ *     undersized target, center-to-rect >= 12px otherwise; the inline
+ *     exemption applies only to links inside surrounding prose
+ *     (MCUI-BUG-02).
  *  4. Clipping flags only overflow hidden/clip non-scrollable elements;
  *     textarea/select/contenteditable and scroll containers are skipped.
  *  5. Missing autocomplete is an ASSISTED_CHECK only in user-data form
  *     contexts (auth/profile/settings/checkout), never a hard FAIL.
  *  6. Interaction-only criteria are returned under manualRequired as
  *     UNVERIFIED_NEEDS_INTERACTION instead of silently passing.
+ *
+ * Automated rule checks (MCUI-BUG-04): composite Tab-stop count
+ * (MCUI-KB-01), segmented count/overflow (MCUI-KB-04), label-in-name
+ * (MCUI-FOC-05), chart name/table scan + SVG text overlap
+ * (MCUI-DAT-01/02), sticky column ratio (MCUI-DAT-03). The destructive
+ * WCAG 1.4.12 text-spacing injection (MCUI-FOC-04) runs only when
+ * options.runDestructiveStyleProbes === true.
  */
 window.__runModCraftProbe = function runModCraftProbe(options = {}) {
   const profile = options.profile || 'Full';
@@ -52,16 +65,32 @@ window.__runModCraftProbe = function runModCraftProbe(options = {}) {
     const bottom = Math.max(...valid.map((r) => r.bottom));
     return { left, top, right, bottom, width: right - left, height: bottom - top };
   };
+  // MCUI-BUG-01: an off-screen / sr-only input (USWDS left:-999em, Tailwind
+  // sr-only 1x1 clipped box) must not inflate the union with its own box.
+  const isVisuallyHiddenInput = (el, rect, style) => {
+    const clip = (style.clip || '').replace(/\s+/g, '');
+    return parseFloat(style.opacity || '1') === 0 ||
+      clip === 'rect(0px,0px,0px,0px)' ||
+      (style.clipPath || '').replace(/\s+/g, '') === 'inset(50%)' ||
+      rect.right <= 0 || rect.bottom <= 0 ||
+      (rect.width <= 2 && rect.height <= 2);
+  };
   const effectiveRect = (el) => {
-    const rects = [el.getBoundingClientRect()];
-    if (el.labels) el.labels.forEach((lab) => rects.push(lab.getBoundingClientRect()));
+    const own = el.getBoundingClientRect();
+    const style = getComputedStyle(el);
+    const labelRects = [];
+    if (el.labels) el.labels.forEach((lab) => labelRects.push(lab.getBoundingClientRect()));
     if (el.id) {
       const lab = document.querySelector(`label[for="${CSS.escape(el.id)}"]`);
-      if (lab) rects.push(lab.getBoundingClientRect());
+      if (lab) labelRects.push(lab.getBoundingClientRect());
     }
     const wrapping = el.closest && el.closest('label');
-    if (wrapping) rects.push(wrapping.getBoundingClientRect());
-    return unionRect(rects) || el.getBoundingClientRect();
+    if (wrapping) labelRects.push(wrapping.getBoundingClientRect());
+    const validLabels = labelRects.filter(isVisibleRect);
+    if (validLabels.length && isVisuallyHiddenInput(el, own, style)) {
+      return unionRect(validLabels);
+    }
+    return unionRect([own, ...validLabels]) || own;
   };
 
   // --- Guard 2: visible text without innerText traps ---
@@ -89,7 +118,9 @@ window.__runModCraftProbe = function runModCraftProbe(options = {}) {
     if (labelledBy) {
       const parts = labelledBy.split(/\s+/).map((id) => {
         const t = document.getElementById(id);
-        return t ? t.textContent.trim() : '';
+        // MCUI-BUG-03: never leak aria-hidden icon ligatures via textContent.
+        if (!t || t.getAttribute('aria-hidden') === 'true') return '';
+        return visibleText(t);
       }).filter(Boolean);
       if (parts.length) return parts.join(' ');
     }
@@ -228,13 +259,28 @@ window.__runModCraftProbe = function runModCraftProbe(options = {}) {
   });
 
   // Guard 3: WCAG 2.5.8 spacing-circle exception (Desktop floor only)
+  // MCUI-BUG-02: also enforce circle-to-circle >= 24px center distance
+  // against another undersized target, and only exempt inline targets
+  // that sit inside surrounding prose (standalone nav/footer links are
+  // display:inline by default but are not in a sentence).
+  const isUndersized24 = (r) => r.width < 24 || r.height < 24;
+  const isInlineInProse = (el, style) => {
+    if (style.display !== 'inline') return false;
+    const parent = el.parentElement;
+    return Boolean(parent && visibleText(parent).length > visibleText(el).length + 5);
+  };
   const passesSpacingCircle = (cand) => {
-    if (cand.style.display === 'inline') return true;
+    if (isInlineInProse(cand.el, cand.style)) return true;
     const cx = cand.rect.left + cand.rect.width / 2;
     const cy = cand.rect.top + cand.rect.height / 2;
     const r = 12; // 24px diameter circle
     return visibleRects.every((other) => {
       if (other.el === cand.el || other.el.contains(cand.el) || cand.el.contains(other.el)) return true;
+      if (isUndersized24(other.rect)) {
+        const ocx = other.rect.left + other.rect.width / 2;
+        const ocy = other.rect.top + other.rect.height / 2;
+        if (Math.hypot(cx - ocx, cy - ocy) < 24) return false;
+      }
       const nx = Math.max(other.rect.left, Math.min(cx, other.rect.right));
       const ny = Math.max(other.rect.top, Math.min(cy, other.rect.bottom));
       return Math.hypot(cx - nx, cy - ny) >= r;
@@ -310,9 +356,11 @@ window.__runModCraftProbe = function runModCraftProbe(options = {}) {
     }
     const min = parseFloat(el.getAttribute('aria-valuemin') || el.min || 0);
     const max = parseFloat(el.getAttribute('aria-valuemax') || el.max || 100);
+    // MCUI-BUG-03: indeterminate <progress> (no value attr) reports
+    // position === -1 while max defaults to 1 and value reads 0.
     const nowRaw = el.getAttribute('aria-valuenow') !== null
       ? el.getAttribute('aria-valuenow')
-      : (typeof el.value === 'number' && el.tagName === 'PROGRESS' && el.max !== -1 ? String(el.value) : null);
+      : (typeof el.value === 'number' && el.tagName === 'PROGRESS' && el.position !== -1 ? String(el.value) : null);
     if (nowRaw !== null && nowRaw !== '') {
       const now = parseFloat(nowRaw);
       if (Number.isNaN(now) || now < min || now > max) {
@@ -344,9 +392,199 @@ window.__runModCraftProbe = function runModCraftProbe(options = {}) {
     }
   });
 
+  // --- MCUI-BUG-04: promised automated checks (gap-closure §3-4) ---
+  // KB-01: exactly 1 Tab stop per composite (roving tabindex or
+  // aria-activedescendant). Static count only; key maps stay manual.
+  const compositeTabStops = [];
+  const COMPOSITE_SEL = '[role="tablist"], [role="menu"], [role="toolbar"], [role="tree"], [role="grid"], [role="listbox"], [role="radiogroup"]';
+  document.querySelectorAll(COMPOSITE_SEL).forEach((container) => {
+    const targets = [];
+    const consider = (el) => {
+      if (el.disabled) return;
+      if (typeof el.tabIndex === 'number' && el.tabIndex < 0) return;
+      const st = getComputedStyle(el);
+      if (st.display === 'none' || st.visibility === 'hidden') return;
+      if (!isVisibleRect(el.getBoundingClientRect())) return;
+      targets.push(el);
+    };
+    if (typeof container.tabIndex === 'number' && container.tabIndex >= 0) consider(container);
+    container.querySelectorAll('button, a[href], input, select, textarea, summary, [tabindex]').forEach((el) => {
+      const owner = el.closest ? el.closest(COMPOSITE_SEL) : null;
+      if (owner && owner !== container) return; // nested composite owns it
+      consider(el);
+    });
+    compositeTabStops.push({
+      selector: describeSelector(container),
+      role: container.getAttribute('role'),
+      tabStopCount: targets.length
+    });
+    if (targets.length > 1) {
+      semanticViolations.push({
+        selector: describeSelector(container),
+        issue: `MCUI-KB-01 composite has ${targets.length} Tab stops (expected 1; use roving tabindex or aria-activedescendant)`
+      });
+    }
+  });
+
+  // KB-04: segmented controls hold 2-5 segments without internal
+  // overflow. Detected via an explicit marker/class or a parent whose
+  // button/radio children all carry aria-pressed (segmented/toggle group).
+  const segmentedViolations = [];
+  const segmentedContainers = new Set(
+    Array.from(document.querySelectorAll('[data-mcui-segmented], [class*="segmented"]'))
+  );
+  document.querySelectorAll('body *').forEach((parent) => {
+    const kids = Array.from(parent.children || []).filter((el) =>
+      (el.tagName === 'BUTTON' || (el.getAttribute && el.getAttribute('role') === 'radio')) &&
+      el.hasAttribute && el.hasAttribute('aria-pressed'));
+    if (kids.length >= 2 && parent.children.length === kids.length) {
+      segmentedContainers.add(parent);
+    }
+  });
+  segmentedContainers.forEach((container) => {
+    const segments = Array.from(container.querySelectorAll('button, [role="radio"], [role="tab"]'));
+    const overflowPx = container.scrollWidth - container.clientWidth;
+    const entry = {
+      selector: describeSelector(container),
+      segmentCount: segments.length,
+      overflowPx: Math.round(overflowPx)
+    };
+    segmentedViolations.push(entry);
+    if (segments.length > 5) {
+      semanticViolations.push({
+        selector: entry.selector,
+        issue: `MCUI-KB-04 segmented control has ${segments.length} segments (max 5; use chips/select above 5)`
+      });
+    }
+    if (overflowPx > 1) {
+      semanticViolations.push({
+        selector: entry.selector,
+        issue: `MCUI-KB-04 segmented control overflows its container by ${Math.round(overflowPx)}px at ${vw}px (no clipping allowed at 320px audit width)`
+      });
+    }
+  });
+
+  // FOC-05: WCAG 2.5.3 label-in-name for rendered-label controls.
+  const LABEL_IN_NAME_ROLES = new Set(['button', 'link', 'tab', 'switch', 'checkbox', 'radio', 'menuitem']);
+  candidates.forEach((cand) => {
+    const { el } = cand;
+    const role = (el.getAttribute('role') || '').toLowerCase();
+    const isRenderedLabel = ['BUTTON', 'A', 'SUMMARY'].includes(el.tagName) || LABEL_IN_NAME_ROLES.has(role);
+    if (!isRenderedLabel) return;
+    const norm = (s) => s.replace(/\s+/g, ' ').trim().toLowerCase();
+    const visible = norm(visibleText(el));
+    if (!visible) return;
+    const name = norm(accessibleName(el));
+    if (!name.includes(visible)) {
+      semanticViolations.push({
+        selector: describeSelector(el),
+        issue: `MCUI-FOC-05 label-in-name mismatch (WCAG 2.5.3): visible "${visible.slice(0, 32)}" is not in accessible name "${name.slice(0, 48)}"`
+      });
+    }
+  });
+
+  // DAT-01/02: chart equivalents (static scan; exact-value accuracy manual).
+  const chartChecks = [];
+  document.querySelectorAll('svg, canvas').forEach((el) => {
+    const rect = el.getBoundingClientRect();
+    if (!isVisibleRect(rect) || rect.width < 80 || rect.height < 60) return; // skip icons
+    if (el.getAttribute('aria-hidden') === 'true') return;
+    const named = Boolean(
+      el.getAttribute('aria-label') || el.getAttribute('aria-labelledby') || el.getAttribute('role') === 'img'
+    );
+    const scope = el.closest('figure') || el.parentElement;
+    const nearbyTable = Boolean(scope && scope.querySelector('table'));
+    const describedId = el.getAttribute('aria-describedby');
+    const hasDescription = Boolean(describedId && describedId.split(/\s+/).filter(Boolean)
+      .some((id) => document.getElementById(id)));
+    chartChecks.push({
+      selector: describeSelector(el),
+      named,
+      hasTableEquivalent: nearbyTable || hasDescription
+    });
+    if (!named || !(nearbyTable || hasDescription)) {
+      assistedChecks.push({
+        selector: describeSelector(el),
+        issue: 'MCUI-DAT-01 chart lacks an accessible name and/or table/structured equivalent (WCAG 1.1.1); verify manually'
+      });
+    }
+    if (el.tagName.toLowerCase() === 'svg') {
+      const texts = Array.from(el.querySelectorAll('text'));
+      for (let i = 0; i < texts.length; i++) {
+        for (let j = i + 1; j < texts.length; j++) {
+          const a = texts[i].getBoundingClientRect();
+          const b = texts[j].getBoundingClientRect();
+          const overlapX = Math.min(a.right, b.right) - Math.max(a.left, b.left);
+          const overlapY = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+          if (overlapX > 1 && overlapY > 1) {
+            semanticViolations.push({
+              selector: describeSelector(el),
+              issue: `MCUI-DAT-02 overlapping SVG <text> labels ("${visibleText(texts[i]).slice(0, 16)}" / "${visibleText(texts[j]).slice(0, 16)}") at ${vw}px`
+            });
+          }
+        }
+      }
+    }
+  });
+
+  // DAT-03: sticky first column leaves usable width (<= 45% is a Common
+  // convention at 320px, UNVERIFIED numeric — never a WCAG threshold).
+  if (vw <= 600 || profile === 'Mobile+Tablet') {
+    document.querySelectorAll('table').forEach((table) => {
+      const firstRow = table.querySelector('tr');
+      const cell = firstRow && firstRow.querySelector('th, td');
+      if (!cell || !['sticky', 'fixed'].includes(getComputedStyle(cell).position)) return;
+      const cellRect = cell.getBoundingClientRect();
+      const tableRect = table.getBoundingClientRect();
+      if (!isVisibleRect(cellRect) || !isVisibleRect(tableRect)) return;
+      const ratio = cellRect.width / tableRect.width;
+      if (ratio > 0.45) {
+        semanticViolations.push({
+          selector: describeSelector(table),
+          issue: `MCUI-DAT-03 sticky first column is ${Math.round(ratio * 100)}% of table width at ${vw}px (Common convention <= 45% at 320px; UNVERIFIED numeric, not a WCAG threshold)`
+        });
+      }
+    });
+  }
+
+  // FOC-04: destructive WCAG 1.4.12 text-spacing injection, opt-in only.
+  const textSpacingViolations = [];
+  let textSpacingRan = false;
+  if (options.runDestructiveStyleProbes === true) {
+    textSpacingRan = true;
+    const styleEl = document.createElement('style');
+    styleEl.id = 'mcui-text-spacing-probe';
+    styleEl.textContent = '* { line-height: 1.5 !important; letter-spacing: 0.12em !important; word-spacing: 0.16em !important; } p { margin-bottom: 2em !important; }';
+    (document.head || docEl).appendChild(styleEl);
+    void docEl.offsetHeight; // force reflow before measuring
+    document.querySelectorAll(interactiveSelector).forEach((el) => {
+      const st = getComputedStyle(el);
+      const scrollable = ['auto', 'scroll'].includes(st.overflowY);
+      if (!scrollable && (st.overflowY === 'hidden' || st.overflowY === 'clip') &&
+          el.scrollHeight > el.clientHeight + 2) {
+        textSpacingViolations.push({
+          selector: describeSelector(el),
+          scrollHeight: el.scrollHeight,
+          clientHeight: el.clientHeight
+        });
+      }
+    });
+    styleEl.remove();
+    textSpacingViolations.forEach((v) => {
+      semanticViolations.push({
+        selector: v.selector,
+        issue: `MCUI-FOC-04 text clipped under injected WCAG 1.4.12 spacing overrides (scrollHeight ${v.scrollHeight}px > clientHeight ${v.clientHeight}px)`
+      });
+    });
+  }
+
   // 4. Sticky & Fixed Vertical Collision Budget (>= 50% Usable Height)
+  // MCUI-BUG-03: merge overlapping Y-intervals first so a sticky header
+  // and its sticky/fixed child (or side-by-side bars sharing the same
+  // vertical band) are not double-counted.
   let occupiedStickyHeight = 0;
   const stickyBars = [];
+  const stickyIntervals = [];
   document.querySelectorAll('body *').forEach((el) => {
     const style = getComputedStyle(el);
     if (style.position !== 'sticky' && style.position !== 'fixed') return;
@@ -354,28 +592,40 @@ window.__runModCraftProbe = function runModCraftProbe(options = {}) {
     const vis = style.display !== 'none' && style.visibility !== 'hidden' &&
       parseFloat(style.opacity || '1') > 0 && isVisibleRect(rect);
     if (vis && rect.width >= vw * 0.5 && rect.height < vh * 0.8) {
-      occupiedStickyHeight += rect.height;
+      stickyIntervals.push([Math.max(0, rect.top), Math.min(vh, rect.bottom)]);
       stickyBars.push({ selector: describeSelector(el), height: Math.round(rect.height) });
     }
   });
+  stickyIntervals.sort((a, b) => a[0] - b[0]);
+  const mergedIntervals = [];
+  stickyIntervals.forEach(([top, bottom]) => {
+    const last = mergedIntervals[mergedIntervals.length - 1];
+    if (last && top <= last[1]) last[1] = Math.max(last[1], bottom);
+    else mergedIntervals.push([top, bottom]);
+  });
+  mergedIntervals.forEach(([top, bottom]) => { occupiedStickyHeight += bottom - top; });
   const usableHeightRatio = Math.max(0, Math.round(((vh - occupiedStickyHeight) / vh) * 100));
 
   // Guard 6: interaction-only criteria are manual, never silent PASS
   const manualRequired = [
-    { check: 'Composite keyboard maps (combobox/listbox/tabs/menu/tree/grid/calendar arrows, Home/End, Esc)', rule: 'MCUI-KB-01/KB-02/KB-03', status: 'UNVERIFIED_NEEDS_INTERACTION' },
+    { check: 'Composite key maps (combobox/listbox/tabs/menu/tree/grid/calendar arrows, Home/End, Esc); static Tab-stop count is automated under MCUI-KB-01', rule: 'MCUI-KB-01/KB-02/KB-03', status: 'UNVERIFIED_NEEDS_INTERACTION' },
     { check: 'Tooltip hoverable bridge, Esc dismiss, persistence (WCAG 1.4.13)', rule: 'MCUI-KB-05', status: 'UNVERIFIED_NEEDS_INTERACTION' },
     { check: 'Focus after delete/route change; async bars never steal focus', rule: 'MCUI-FOC-01', status: 'UNVERIFIED_NEEDS_INTERACTION' },
     { check: 'Focus-not-obscured full Tab walk incl. virtual keyboard (WCAG 2.4.11)', rule: 'MCUI-FOC-03', status: 'UNVERIFIED_NEEDS_INTERACTION' },
-    { check: 'Label-in-name computed accessible name vs visible text (WCAG 2.5.3)', rule: 'MCUI-FOC-05', status: 'UNVERIFIED_NEEDS_INTERACTION' },
+    { check: 'Chart data-table equivalence accuracy (exact values) and live-chart Pause behavior', rule: 'MCUI-DAT-01', status: 'UNVERIFIED_NEEDS_INTERACTION' },
     { check: 'Caption/audio-description accuracy and autoplay controls', rule: 'MCUI-SRF-03', status: 'UNVERIFIED_NEEDS_INTERACTION' },
     { check: 'Session timeout warning >= 20s and >= 10x extension (WCAG 2.2.1)', rule: 'MCUI-SYS-02', status: 'UNVERIFIED_NEEDS_INTERACTION' }
   ];
   if (document.querySelector('video, audio')) {
     manualRequired.push({ check: 'Media tracks present: verify <track kind="captions"> accuracy by playback', rule: 'MCUI-SRF-03', status: 'UNVERIFIED_NEEDS_INTERACTION' });
   }
+  if (!textSpacingRan) {
+    manualRequired.push({ check: 'Injected WCAG 1.4.12 text-spacing overrides cause 0 clipping (re-run probe with { runDestructiveStyleProbes: true })', rule: 'MCUI-FOC-04', status: 'UNVERIFIED_NEEDS_INTERACTION' });
+  }
 
+  const countIssues = (prefix) => semanticViolations.filter((v) => v.issue.indexOf(prefix) === 0).length;
   return {
-    meta: { profile, viewport: `${vw}x${vh}`, isTouchFloor, minTargetPx: minTarget },
+    meta: { profile, viewport: `${vw}x${vh}`, isTouchFloor, minTargetPx: minTarget, runDestructiveStyleProbesRan: textSpacingRan },
     summary: {
       horizontalOverflowPass: !hasDocHorizontalOverflow,
       stickyBudgetPass: usableHeightRatio >= 50,
@@ -383,6 +633,11 @@ window.__runModCraftProbe = function runModCraftProbe(options = {}) {
       targetSizeViolationCount: targetViolations.length,
       spacingExceptionPassCount: spacingExceptionPasses,
       touchGapViolationCount: gapViolations.length,
+      compositeTabStopViolationCount: countIssues('MCUI-KB-01'),
+      segmentedViolationCount: countIssues('MCUI-KB-04'),
+      labelInNameViolationCount: countIssues('MCUI-FOC-05'),
+      textSpacingViolationCount: textSpacingViolations.length,
+      chartCheckCount: chartChecks.length,
       semanticAndFormViolationCount: semanticViolations.length,
       assistedCheckCount: assistedChecks.length,
       manualRequiredCount: manualRequired.length,
@@ -396,6 +651,10 @@ window.__runModCraftProbe = function runModCraftProbe(options = {}) {
       gapViolations: gapViolations.slice(0, 15),
       semanticViolations: semanticViolations.slice(0, 25),
       assistedChecks: assistedChecks.slice(0, 15),
+      compositeTabStops: compositeTabStops.slice(0, 25),
+      segmentedControls: segmentedViolations.slice(0, 15),
+      chartChecks: chartChecks.slice(0, 15),
+      textSpacingViolations: textSpacingViolations.slice(0, 15),
       manualRequired,
       clippingViolations: clippingViolations.slice(0, 15),
       hiddenSurfaceSample: hiddenSurfaceNodes.slice(0, 40)

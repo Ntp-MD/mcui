@@ -37,7 +37,7 @@ Prevent generic, template-feeling UI by locking five explicit choices before wri
 
 When working with AI coding or design agents, extract concrete rules from the project's strongest screens rather than repeating ad-hoc style tweaks:
 
-- Record exact token names, spacing ladder, radius nesting rule, elevation layers, button hierarchy, empty-state tone, and forbidden patterns in one concise project spec (for TrendRail, respect Bento Cobalt tokens and shared CSS layers).
+- Record exact token names, spacing ladder, radius nesting rule, elevation layers, button hierarchy, empty-state tone, and forbidden patterns in one concise project spec (e.g., respect the project's named token set and shared CSS layers).
 - Never copy third-party hex codes directly into a project that already has a semantic token system. Map inspiration into existing tokens or propose token additions explicitly.
 
 ## Handoff to MCUI

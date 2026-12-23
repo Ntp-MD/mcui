@@ -24,7 +24,7 @@ Move past fragile pixel-by-pixel prompting:
 When reading frames via **Figma MCP** or exporting code layers from design tools:
 
 - **Inspect structure, not just screenshots:** Read layout constraints, exact token references, spacing, component variants, and state rules from the MCP payload or frame metadata rather than eyeballing pixels.
-- **Reuse existing repo primitives:** Map incoming frames to the project's existing UI components and shared stylesheets (for TrendRail, `apps/web/components/ui` and `variables.css`). Never paste generated standalone CSS, hardcoded hex codes, `!important`, or foreign UI-kit dependencies into production.
+- **Reuse existing repo primitives:** Map incoming frames to the project's existing UI components and shared stylesheets (e.g., `packages/ui` and `tokens.css`). Never paste generated standalone CSS, hardcoded hex codes, `!important`, or foreign UI-kit dependencies into production.
 - **Convert prototypes to real logic carefully:** Tools like Figma Make, Google Stitch, Claude Design, or interactive generators accelerate idea-to-prototype validation, but always verify state transitions, edge cases, async errors, keyboard navigation, and accessibility before treating generated output as production-ready.
 - **Separate spec from implementation:** Capture layout rules, token mappings, responsive breakpoints, and interactive edge cases in a compact handoff spec before delegating coding work.
 
