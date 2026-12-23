@@ -13,17 +13,17 @@ A modular UX/UI skill pack and evidence-based audit standard for AI coding agent
 | `references/pack/mcui-04-motion-interaction-craft.md` | Motion and interaction craft |
 | `references/mcui-surface-modules.md` | Conditional surface modules A–F (dashboards, tables, charts, forms, settings, overlays, AI chat) |
 | `references/mcui-gap-closure-rules.md` | Gap-closure rules Areas 1–9: normative WCAG 2.2 / WAI-ARIA thresholds separated from platform recommendations and explicitly unverified numerics, PASS/FAIL thresholds per viewport profile, probe false-positive guards, and the atomic Rule-ID checklist (MCUI-FM/VIS/NAV/KB/FOC/SRF/DAT/LOC/SYS/GOV/SEM; every domain D1–D7 carries at least 4 Rule IDs) |
-| `scripts/mcui-audit-probe.js` | Browser DOM geometry probe: `window.__runModCraftProbe({ profile })` |
+| `scripts/mcui-audit-probe.js` | Browser DOM geometry probe: `window.__runModCraftProbe({ profile })`, including the `responsivePlan` triage output (detected `@media`/`@container` breakpoints, rigid suspects, anchor + breakpoint-edge `suggestedWidths`) |
 | `assets/mcui-audit-report-template.md` | Mandatory audit report template |
 | `assets/mcui-edge-case-payloads.json` | Synthetic edge-case test payloads (local/staging only; clean up after testing) |
-| `tests/probe.spec.js` | JSDOM regression fixtures for the probe (hidden-input unions, spacing circle, sticky merging, label-in-name, composite Tab stops, segmented, sticky column, domain balance) |
+| `tests/probe.spec.js` | JSDOM regression fixtures for the probe (hidden-input unions, spacing circle, sticky merging, label-in-name, composite Tab stops, segmented, sticky column, domain balance, responsive triage) |
 | `.github/workflows/ci.yml` | CI: syntax/JSON checks + probe regression tests on every push and PR |
 
 ## How to use
 
 1. Start with `SKILL.md` and declare the audit depth and viewport profile.
 2. Load only the child playbooks and surface modules the task needs; add `references/mcui-gap-closure-rules.md` whenever Area 1–9 surfaces are present or a Full Compliance score is required.
-3. When a live DOM is available, run `window.__runModCraftProbe({ profile })` from `scripts/mcui-audit-probe.js` at each anchor width. The probe is label-union aware (visually hidden inputs union only their visible labels), applies the WCAG 2.5.8 spacing-circle exception on Desktop (circle-to-circle for undersized neighbors, prose-only inline exemption), merges overlapping sticky Y-bands, and additionally automates composite Tab-stop counts (KB-01), segmented count/overflow (KB-04), label-in-name (FOC-05), chart scans (DAT-01/02), and sticky-column ratio (DAT-03). The destructive WCAG 1.4.12 text-spacing injection (FOC-04) runs only with `{ runDestructiveStyleProbes: true }`. Interaction-only checks return under `manualRequired` as `UNVERIFIED_NEEDS_INTERACTION`.
+3. When a live DOM is available, run `window.__runModCraftProbe({ profile })` from `scripts/mcui-audit-probe.js` at each anchor width. The probe is label-union aware (visually hidden inputs union only their visible labels), applies the WCAG 2.5.8 spacing-circle exception on Desktop (circle-to-circle for undersized neighbors, prose-only inline exemption), merges overlapping sticky Y-bands, and additionally automates composite Tab-stop counts (KB-01), segmented count/overflow (KB-04), label-in-name (FOC-05), chart scans (DAT-01/02), and sticky-column ratio (DAT-03). The destructive WCAG 1.4.12 text-spacing injection (FOC-04) runs only with `{ runDestructiveStyleProbes: true }`. Interaction-only checks return under `manualRequired` as `UNVERIFIED_NEEDS_INTERACTION`. The first run also returns `details.responsivePlan` (MCUI-RESP-02): real `@media` breakpoints extracted from same-origin stylesheets, `@container` breakpoints, inaccessible-sheet count, rigid suspects, and `suggestedWidths` (profile anchors `Desktop 1024/1920`, `Mobile+Tablet 320/768`, `Full 320/768/1440`, plus both edges of each detected breakpoint). Per `SKILL.md` step 5, that enables Anchor + Inflection-Bound Sampling instead of re-scraping every intermediate device width — but only with complete extraction, zero rigid suspects, and no JS width branches; otherwise the fixed sweep lists remain mandatory and untested widths stay `UNVERIFIED`.
 4. Report results using `assets/mcui-audit-report-template.md`, scoring with the atomic Rule IDs so each check contributes at most one point to its domain denominator, and separating verified findings from unverified ones.
 
 ## Scope
@@ -39,6 +39,8 @@ npm test                         # JSDOM regression fixtures (also run in CI)
 ```
 
 ## Version
+
+**v1.1.0** — responsive-sweep triage (MCUI-RESP-01..04): the probe now emits `details.responsivePlan` (recursive `@media` breakpoint extraction in px/em/rem/range syntax, `@container` separation, inaccessible-sheet accounting, rigid-suspect detection for hardcoded `min-width`, unclipped `nowrap`, and `flex-nowrap` child sums), and `SKILL.md` step 5 replaces mandatory intermediate device widths with Anchor + Inflection-Bound Sampling under strict fast-path gates (complete extraction, zero rigid suspects, no JS width branches), with the previous fixed sweeps kept as the mandatory fallback for source-only audits and incomplete extraction. The report template's Row 5 acceptance rule was updated to match. Regression coverage: 13 JSDOM tests.
 
 **v1.0.0** — external-review fixes (MCUI-BUG-01..08): hidden-input label-union explosion, complete WCAG 2.5.8 spacing-circle test, merged sticky Y-bands, correct indeterminate `<progress>` detection, aria-hidden-safe accessible names, automated KB-01/KB-04/FOC-05/DAT-03 probe checks, balanced domain Rule IDs (VIS/NAV/GOV families; every domain D1–D7 has at least 4), neutralized project-specific references, corrected SC 2.2.1 level, and a JSDOM regression suite with CI.
 

@@ -30,6 +30,17 @@
  * (MCUI-DAT-01/02), sticky column ratio (MCUI-DAT-03). The destructive
  * WCAG 1.4.12 text-spacing injection (MCUI-FOC-04) runs only when
  * options.runDestructiveStyleProbes === true.
+ *
+ * Responsive triage (MCUI-RESP-02): details.responsivePlan reports the
+ * profile anchor widths, real @media breakpoints extracted from
+ * same-origin stylesheets (recursively, px and em/rem at 16px), any
+ * @container breakpoints (not mappable to viewport widths), the count
+ * of inaccessible stylesheets, and rigid suspects (hardcoded
+ * min-width, unclipped nowrap, flex-nowrap rows whose non-shrinking
+ * children sum past the profile floor). suggestedWidths = anchors +
+ * breakpoint edges (b-1 and b). The plan is advisory only: it never
+ * suppresses a violation, and fast-path sampling is eligible only
+ * when extraction is complete and no container breakpoints exist.
  */
 window.__runModCraftProbe = function runModCraftProbe(options = {}) {
   const profile = options.profile || 'Full';
@@ -606,6 +617,116 @@ window.__runModCraftProbe = function runModCraftProbe(options = {}) {
   mergedIntervals.forEach(([top, bottom]) => { occupiedStickyHeight += bottom - top; });
   const usableHeightRatio = Math.max(0, Math.round(((vh - occupiedStickyHeight) / vh) * 100));
 
+  // 8. Smart Responsive Triage (MCUI-RESP-02): breakpoint extraction,
+  // anchor widths, and rigid suspects in a single pass. Advisory only:
+  // nothing here suppresses or downgrades an existing violation.
+  const anchorWidthsByProfile = {
+    Desktop: [1024, 1920],
+    'Mobile+Tablet': [320, 768],
+    Full: [320, 768, 1440]
+  };
+  const responsiveMinWidth = profile === 'Desktop' ? 1024 : 320;
+  const responsiveMaxWidth = profile === 'Mobile+Tablet' ? 1366 : 2560;
+  const detectedBreakpointSet = new Set();
+  const containerBreakpointSet = new Set();
+  let inaccessibleStylesheetCount = 0;
+
+  const collectWidths = (cond, target) => {
+    if (!cond) return;
+    const patterns = [
+      /(?:min-|max-)?width\s*(?::|>=|<=|>|<)\s*(\d+(?:\.\d+)?)(px|em|rem)/gi,
+      /(\d+(?:\.\d+)?)(px|em|rem)\s*(?:<=|>=|<|>)\s*(?:min-|max-)?width/gi
+    ];
+    patterns.forEach((re) => {
+      for (const m of String(cond).matchAll(re)) {
+        const px = Math.round(Number(m[1]) * (m[2].toLowerCase() === 'px' ? 1 : 16));
+        if (px >= responsiveMinWidth && px <= responsiveMaxWidth) target.add(px);
+      }
+    });
+  };
+
+  const walkCssRules = (rules) => {
+    Array.from(rules || []).forEach((rule) => {
+      const ctorName = (rule.constructor && rule.constructor.name) || '';
+      const isContainer = ctorName.indexOf('Container') !== -1 || rule.containerName !== undefined;
+      const cond = rule.conditionText || (rule.media && rule.media.mediaText) || '';
+      if (cond) collectWidths(cond, isContainer ? containerBreakpointSet : detectedBreakpointSet);
+      if (rule.cssRules) walkCssRules(rule.cssRules);
+    });
+  };
+
+  Array.from(document.styleSheets || []).forEach((sheet) => {
+    try {
+      walkCssRules(sheet.cssRules);
+    } catch (_) {
+      inaccessibleStylesheetCount += 1; // Cross-origin or blocked sheet: extraction incomplete.
+    }
+  });
+
+  const rigidSuspects = [];
+  document.querySelectorAll('body *').forEach((el) => {
+    const s = getComputedStyle(el);
+    if (s.display === 'none' || s.visibility === 'hidden') return;
+    const r = el.getBoundingClientRect();
+    if (!isVisibleRect(r)) return;
+    const reasons = [];
+    const minW = parseFloat(s.minWidth) || 0;
+    if (minW > responsiveMinWidth - 32) {
+      reasons.push(`min-width ${Math.round(minW)}px exceeds profile floor slack (${responsiveMinWidth - 32}px)`);
+    }
+    const unclippedNowrap =
+      s.whiteSpace === 'nowrap' &&
+      (s.overflowX === 'visible' || s.overflowX === 'clip') &&
+      s.textOverflow !== 'ellipsis' &&
+      r.width > responsiveMinWidth - 32;
+    if (unclippedNowrap) {
+      reasons.push(`unclipped nowrap content ${Math.round(r.width)}px wide at ${vw}px viewport`);
+    }
+    let nowrapRowMinSum = 0;
+    if (s.display.indexOf('flex') !== -1 && s.flexWrap === 'nowrap' && el.children.length > 1) {
+      const gap = parseFloat(s.columnGap || s.gap) || 0;
+      Array.from(el.children).forEach((ch) => {
+        const cs = getComputedStyle(ch);
+        if (cs.display === 'none' || cs.position === 'absolute' || cs.position === 'fixed') return;
+        if (parseFloat(cs.flexShrink) === 0 || cs.whiteSpace === 'nowrap') {
+          nowrapRowMinSum += ch.getBoundingClientRect().width;
+        }
+      });
+      nowrapRowMinSum += gap * Math.max(0, el.children.length - 1);
+      if (nowrapRowMinSum > responsiveMinWidth - 32) {
+        reasons.push(`flex-nowrap non-shrinking children sum to ${Math.round(nowrapRowMinSum)}px, past profile floor slack (${responsiveMinWidth - 32}px)`);
+      }
+    }
+    if (reasons.length) {
+      rigidSuspects.push({ selector: describeSelector(el), reasons, rectWidthPx: Math.round(r.width) });
+    }
+  });
+
+  const anchorWidths = anchorWidthsByProfile[profile] || anchorWidthsByProfile.Full;
+  const detectedBreakpoints = Array.from(detectedBreakpointSet).sort((a, b) => a - b);
+  const inflectionWidths = new Set();
+  detectedBreakpoints.forEach((b) => {
+    if (b - 1 >= responsiveMinWidth) inflectionWidths.add(b - 1);
+    inflectionWidths.add(b);
+  });
+  const suggestedWidths = Array.from(new Set([...anchorWidths, ...inflectionWidths]))
+    .filter((w) => w >= responsiveMinWidth && w <= responsiveMaxWidth)
+    .sort((a, b) => a - b);
+  const responsivePlan = {
+    profileMinWidth: responsiveMinWidth,
+    profileMaxWidth: responsiveMaxWidth,
+    anchorWidths,
+    detectedBreakpoints,
+    containerBreakpoints: Array.from(containerBreakpointSet).sort((a, b) => a - b),
+    inaccessibleStylesheetCount,
+    extractionComplete: inaccessibleStylesheetCount === 0,
+    fastPathEligible: inaccessibleStylesheetCount === 0 && containerBreakpointSet.size === 0,
+    rigidSuspectCount: rigidSuspects.length,
+    rigidSuspects: rigidSuspects.slice(0, 25),
+    suggestedWidths,
+    note: 'em/rem breakpoints converted at 16px per unit; verify against the root font-size. @container breakpoints size to their component, not the viewport, so they block the fast path instead of becoming suggestedWidths. Fast path also requires rigidSuspectCount === 0 (see SKILL.md section 3); when extraction is incomplete, fall back to the fixed sweep lists.'
+  };
+
   // Guard 6: interaction-only criteria are manual, never silent PASS
   const manualRequired = [
     { check: 'Composite key maps (combobox/listbox/tabs/menu/tree/grid/calendar arrows, Home/End, Esc); static Tab-stop count is automated under MCUI-KB-01', rule: 'MCUI-KB-01/KB-02/KB-03', status: 'UNVERIFIED_NEEDS_INTERACTION' },
@@ -642,7 +763,10 @@ window.__runModCraftProbe = function runModCraftProbe(options = {}) {
       assistedCheckCount: assistedChecks.length,
       manualRequiredCount: manualRequired.length,
       verticalClippingCount: clippingViolations.length,
-      inventoriedHiddenDomNodes: hiddenSurfaceNodes.length
+      inventoriedHiddenDomNodes: hiddenSurfaceNodes.length,
+      responsiveBreakpointCount: detectedBreakpoints.length,
+      rigidSuspectCount: rigidSuspects.length,
+      responsiveFastPathEligible: responsivePlan.fastPathEligible && rigidSuspects.length === 0
     },
     details: {
       overflowCulprits: overflowCulprits.slice(0, 15),
@@ -657,7 +781,8 @@ window.__runModCraftProbe = function runModCraftProbe(options = {}) {
       textSpacingViolations: textSpacingViolations.slice(0, 15),
       manualRequired,
       clippingViolations: clippingViolations.slice(0, 15),
-      hiddenSurfaceSample: hiddenSurfaceNodes.slice(0, 40)
+      hiddenSurfaceSample: hiddenSurfaceNodes.slice(0, 40),
+      responsivePlan
     }
   };
 };

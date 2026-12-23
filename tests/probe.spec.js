@@ -161,6 +161,53 @@ test('BUG-05: every domain D1-D7 has at least 4 atomic Rule IDs', () => {
   }
 });
 
+test('RESP-02: responsivePlan extracts px/em/range breakpoints and suggests anchor+edge widths', () => {
+  const result = runProbe(`
+    <style>
+      @media (min-width: 600px) { .a { color: red; } }
+      @media (max-width: 48em) { .b { color: red; } }
+      @media screen and (width >= 700px) { .c { color: red; } }
+    </style>
+    <div class="a" data-rect="0,0,100,40">Fluid</div>
+  `, { profile: 'Mobile+Tablet' });
+  const plan = result.details.responsivePlan;
+  assert.ok(plan, 'responsivePlan missing from details');
+  assert.deepEqual(Array.from(plan.anchorWidths), [320, 768]);
+  assert.deepEqual(Array.from(plan.detectedBreakpoints), [600, 700, 768]);
+  assert.ok(plan.suggestedWidths.includes(599), `b-1 edge missing: ${plan.suggestedWidths}`);
+  assert.ok(plan.suggestedWidths.includes(600), `b edge missing: ${plan.suggestedWidths}`);
+  assert.equal(plan.inaccessibleStylesheetCount, 0);
+  assert.equal(plan.extractionComplete, true);
+  assert.equal(plan.fastPathEligible, true);
+  assert.equal(result.summary.responsiveBreakpointCount, 3);
+});
+
+test('RESP-02: rigid suspects flag min-width and flex-nowrap sums past the profile floor', () => {
+  const result = runProbe(`
+    <div data-rect="0,0,300,40" style="min-width:300px">Rigid</div>
+    <div data-rect="0,48,400,40" style="display:flex;flex-wrap:nowrap">
+      <span data-rect="0,48,200,40" style="flex-shrink:0">One</span>
+      <span data-rect="200,48,200,40" style="flex-shrink:0">Two</span>
+    </div>
+  `, { profile: 'Mobile+Tablet' });
+  const plan = result.details.responsivePlan;
+  assert.ok(plan.rigidSuspectCount >= 2, `expected >=2 rigid suspects, got ${JSON.stringify(plan.rigidSuspects)}`);
+  assert.ok(plan.rigidSuspects.some((s) => s.reasons.some((r) => r.includes('min-width'))), 'min-width suspect missing');
+  assert.ok(plan.rigidSuspects.some((s) => s.reasons.some((r) => r.includes('flex-nowrap'))), 'flex-nowrap suspect missing');
+  assert.equal(result.summary.responsiveFastPathEligible, false);
+});
+
+test('RESP-02: Desktop anchors are 1024/1920 and out-of-profile breakpoints are excluded', () => {
+  const result = runProbe(`
+    <style>@media (min-width: 600px) { .a { color: red; } }</style>
+    <div class="a" data-rect="0,0,100,40">Fluid</div>
+  `, { profile: 'Desktop' });
+  const plan = result.details.responsivePlan;
+  assert.deepEqual(Array.from(plan.anchorWidths), [1024, 1920]);
+  assert.deepEqual(Array.from(plan.detectedBreakpoints), []);
+  assert.deepEqual(Array.from(plan.suggestedWidths), [1024, 1920]);
+});
+
 test('BUG-06/07: no internal project names in pack playbooks; SC 2.2.1 is level A', () => {
   const packDir = path.join(root, 'references', 'pack');
   fs.readdirSync(packDir).forEach((file) => {

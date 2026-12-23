@@ -58,8 +58,10 @@
 | 2. Sequence & State (Bulk bar, Dirty guard, Deep-link reload, Undo) | `PASS` / `FAIL` / `UNVERIFIED` | [e.g., Cold reload on `?status=pending&page=2` preserves state] |
 | 3. Data & Overflow (`0`, `1`, `50+`, `10k`, `120-char`, Tall diacritics) | `PASS` / `FAIL` / `UNVERIFIED` | [e.g., Thai stacked marks clipped by `2px` inside `.status-pill`] |
 | 4. Network & Async (`>500ms` skeleton, Race switch, `4xx/429/500`) | `PASS` / `FAIL` / `UNVERIFIED` | [e.g., Rapid tab switch aborts stale fetch cleanly; `CLS = 0.02`] |
-| 5. Viewport & Scroll Sweep (`__runModCraftProbe` summary) | `PASS` / `FAIL` / `UNVERIFIED` | [e.g., Sweep complete; `0` overflow, usable sticky height `68%`] |
+| 5. Viewport & Scroll Sweep (`__runModCraftProbe` summary + `responsivePlan`) | `PASS` / `FAIL` / `UNVERIFIED` | [e.g., Anchors `320, 768, 1440` + breakpoint edges `599, 600, 767, 768` tested; `rigidSuspects 0`; extraction complete; `375–412` skipped as fluid-interpolation `N/A`; `0` overflow, usable sticky height `68%`] |
 | 6. Probe Manual-Required Set (`manualRequired` / `UNVERIFIED_NEEDS_INTERACTION`) | `UNVERIFIED` until exercised | [List every probe `manualRequired` item verbatim (composite key maps, 1.4.13 hover-bridge, post-delete focus, 2.4.11 Tab walk, chart data-table accuracy, 1.4.12 text spacing without the opt-in destructive run, captions, 2.2.1 timeout) with the live exercise still owed; `ASSISTED_CHECK` items go here too. Automated static checks (KB-01 Tab-stop count, KB-04 segmented, FOC-05 label-in-name, DAT-02 SVG text overlap, DAT-03 sticky ratio) are reported in the probe summary, not here] |
+
+> Row 5 under Anchor + Inflection-Bound Sampling (MCUI-RESP-01..04) may count skipped intermediate widths as `N/A — fluid interpolation` only when the probe reported complete extraction (no inaccessible stylesheets, no `@container` breakpoints), `rigidSuspectCount === 0`, and the Layer 1 source scan found no JS width branches; profile-mandated widths (Split View, ultrawide cap, `200%` zoom) are never skipped. Otherwise use the fixed fallback sweep and mark untested widths `UNVERIFIED`.
 
 ---
 
