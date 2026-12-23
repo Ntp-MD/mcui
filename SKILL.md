@@ -23,9 +23,9 @@ never preload the whole pack for a small fix.
 |---|---|---|---|
 | **1. Guidance (passive)** | this `SKILL.md` | always (router only) | prime directives, routing, when-to-use |
 | **2. Rules** | `references/rules/mcui-craft-floor.md`, `references/rules/mcui-gap-closure-rules.md`, `references/rules/mcui-surface-modules.md` | judging any UI surface against a threshold | every PASS/FAIL number, `[REQ]/[REC]/[CONV]/[TASTE]` tags, atomic Rule IDs (`MCUI-FM/VIS/NAV/KB/FOC/SRF/DAT/LOC/SYS/GOV/SEM`) |
-| **3. Audit** | `references/audit/mcui-audit-procedure.md` + `scripts/mcui-audit-probe.js` | reviewing, hunting, scoring, or signing off | safety gate (Step 0), audit depth & viewport profiles, 4-Layer Hunter, trigger matrix, width sweep (`PROBE_ANCHORS` / `HUNT_WIDTHS`, `INTERPOLATED` ledger status), Score + Coverage |
+| **3. Audit** | `references/audit/mcui-audit-procedure.md` + `scripts/mcui-audit-probe.js` | reviewing, hunting, scoring, or signing off | safety gate (Step 0), audit depth & viewport profiles, 4-Layer Hunter, trigger matrix, width sweep (`PROBE_ANCHORS` / `HUNT_WIDTHS`), Score + Coverage |
 | **4. Solution** | `references/solution/mcui-solution-recipes.md` | fixing a finding or building new UI | build mode and per-family fix recipes that reference Part 2 Rule IDs |
-| **5. Verify** | `references/verify/mcui-verify-procedure.md` + `assets/mcui-audit-report-template.md` | rechecking fixes, upgrading verdicts, sign-off | evidence rules (`PASS/FAIL/UNVERIFIED/N/A/INTERPOLATED/WAIVED/ADVISORY`), probe rerun, `manualRequired` handling, sign-off gates |
+| **5. Verify** | `references/verify/mcui-verify-procedure.md` + `assets/mcui-audit-report-template.md` | rechecking fixes, upgrading verdicts, sign-off | evidence rules (`PASS/FAIL/UNVERIFIED/N/A/WAIVED/ADVISORY`), probe rerun, `manualRequired` handling, sign-off gates |
 
 **One-source rule:** thresholds live in Part 2 only. Parts 3–5 reference Rule IDs and
 tags and never restate a number — a restated number is drift (see G03/G07 in the
@@ -35,7 +35,7 @@ review history). If a recipe and Part 2 disagree, Part 2 wins and the recipe is 
 
 1. **Project style wins on aesthetics; safety floors always win on usability.** Respect the target's design tokens, component library, CSS architecture, and brand voice. Never override accessibility, contrast, keyboard, or pointer/touch-ergonomics floors for layout preference.
 2. **Decision-first, zero slop.** Name the screen's primary user decision and primary metric/action before styling or auditing. Cut decorative chrome that adds no meaning.
-3. **Measured evidence only.** Verdicts and their upgrade rules live in Part 5 — Verify; never count `N/A`, `INTERPOLATED`, or `UNVERIFIED` as `PASS`, and never mark interaction-only states `PASS` from a static scan.
+3. **Measured evidence only.** Verdicts and their upgrade rules live in Part 5 — Verify; never count `N/A` or `UNVERIFIED` as `PASS`, and never mark interaction-only states `PASS` from a static scan.
 
 ## Guidance playbooks (thinking/building inputs, load on demand)
 

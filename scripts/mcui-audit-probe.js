@@ -41,8 +41,7 @@
  * breakpoint edges (b-1 and b) + the profile top width (1366
  * Mobile+Tablet, 2560 otherwise), so the top layout range is tested
  * at its wide end (MCUI-RESP-01 both-ends rule). The plan is advisory only: it never
- * suppresses a violation, and fast-path sampling is eligible only
- * when extraction is complete and no container breakpoints exist.
+ * suppresses a violation, and widths that were not probed stay UNVERIFIED.
  */
 window.__runModCraftProbe = function runModCraftProbe(options = {}) {
   const profile = options.profile || 'Full';
@@ -619,7 +618,7 @@ window.__runModCraftProbe = function runModCraftProbe(options = {}) {
   mergedIntervals.forEach(([top, bottom]) => { occupiedStickyHeight += bottom - top; });
   const usableHeightRatio = Math.max(0, Math.round(((vh - occupiedStickyHeight) / vh) * 100));
 
-  // 8. Smart Responsive Triage (MCUI-RESP-02): breakpoint extraction,
+  // 8. Responsive triage (MCUI-RESP-02): breakpoint extraction,
   // anchor widths, and rigid suspects in a single pass. Advisory only:
   // nothing here suppresses or downgrades an existing violation.
   const anchorWidthsByProfile = {
@@ -722,11 +721,10 @@ window.__runModCraftProbe = function runModCraftProbe(options = {}) {
     containerBreakpoints: Array.from(containerBreakpointSet).sort((a, b) => a - b),
     inaccessibleStylesheetCount,
     extractionComplete: inaccessibleStylesheetCount === 0,
-    fastPathEligible: inaccessibleStylesheetCount === 0 && containerBreakpointSet.size === 0,
     rigidSuspectCount: rigidSuspects.length,
     rigidSuspects: rigidSuspects.slice(0, 25),
     suggestedWidths,
-    note: 'em/rem breakpoints converted at 16px per unit; verify against the root font-size. @container breakpoints size to their component, not the viewport, so they block the fast path instead of becoming suggestedWidths. suggestedWidths includes the profile top width so the top layout range is tested at its wide end. Fast path also requires rigidSuspectCount === 0 (see SKILL.md §RESP-01); when extraction is incomplete, fall back to the fixed sweep lists.'
+    note: 'em/rem breakpoints converted at 16px per unit; verify against the root font-size. @container breakpoints size to their component, not the viewport, so they are reported separately instead of becoming suggestedWidths. suggestedWidths includes the profile top width so the top layout range is tested at its wide end. When extraction is incomplete (inaccessibleStylesheetCount > 0), fall back to the fixed sweep lists in Part 3.'
   };
 
   // Guard 6: interaction-only criteria are manual, never silent PASS
@@ -767,8 +765,7 @@ window.__runModCraftProbe = function runModCraftProbe(options = {}) {
       verticalClippingCount: clippingViolations.length,
       inventoriedHiddenDomNodes: hiddenSurfaceNodes.length,
       responsiveBreakpointCount: detectedBreakpoints.length,
-      rigidSuspectCount: rigidSuspects.length,
-      responsiveFastPathEligible: responsivePlan.fastPathEligible && rigidSuspects.length === 0
+      rigidSuspectCount: rigidSuspects.length
     },
     details: {
       overflowCulprits: overflowCulprits.slice(0, 15),
