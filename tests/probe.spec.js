@@ -150,7 +150,7 @@ test('BUG-04: DAT-03 sticky first column over 45% convention is flagged', () => 
 });
 
 test('BUG-05: every domain D1-D7 has at least 4 atomic Rule IDs', () => {
-  const md = fs.readFileSync(path.join(root, 'references', 'mcui-gap-closure-rules.md'), 'utf8');
+  const md = fs.readFileSync(path.join(root, 'references', 'rules', 'mcui-gap-closure-rules.md'), 'utf8');
   const counts = {};
   md.split(/\r?\n/).forEach((line) => {
     const m = line.match(/^\| (MCUI-[A-Z]+-\d+) \| (D[1-7]) /);
@@ -210,12 +210,12 @@ test('RESP-02: Desktop anchors are 1024/1920 and out-of-profile breakpoints are 
 });
 
 test('BUG-06/07: no internal project names in pack playbooks; SC 2.2.1 is level A', () => {
-  const packDir = path.join(root, 'references', 'pack');
+  const packDir = path.join(root, 'references', 'guidance');
   fs.readdirSync(packDir).forEach((file) => {
     const text = fs.readFileSync(path.join(packDir, file), 'utf8');
     assert.ok(!/TrendRail|Bento Cobalt/.test(text), `${file} leaks an internal project name`);
   });
-  const rules = fs.readFileSync(path.join(root, 'references', 'mcui-gap-closure-rules.md'), 'utf8');
+  const rules = fs.readFileSync(path.join(root, 'references', 'rules', 'mcui-gap-closure-rules.md'), 'utf8');
   assert.ok(rules.includes('SC 2.2.1 (A)'));
   assert.ok(!rules.includes('SC 2.2.1 (AA)'));
 });
@@ -223,7 +223,9 @@ test('BUG-06/07: no internal project names in pack playbooks; SC 2.2.1 is level 
 test('RESP-01/Phase1 docs: safety gate, Desktop reflow, one width table, INTERPOLATED, coverage', () => {
   const skill = fs.readFileSync(path.join(root, 'SKILL.md'), 'utf8');
   assert.ok(skill.includes('Use when designing, building, reviewing, or auditing web UI'), 'description must state when to use the skill');
-  assert.ok(skill.includes('Environment safety gate'), 'step 0 safety gate missing');
+  const audit = fs.readFileSync(path.join(root, 'references', 'audit', 'mcui-audit-procedure.md'), 'utf8');
+  assert.ok(audit.includes('Environment safety gate'), 'step 0 safety gate missing from Part 3 — Audit');
+  assert.ok(skill.includes('Step 0'), 'SKILL.md router must point at the Step 0 safety gate');
   assert.ok(skill.includes('[REQ 1.4.10]') && skill.includes('400% zoom'), 'Desktop 1.4.10 reflow rule missing');
   assert.ok(skill.includes('`PROBE_ANCHORS`') && skill.includes('`HUNT_WIDTHS`'), 'named width sets missing');
   assert.ok(skill.includes('`INTERPOLATED'), 'INTERPOLATED ledger status missing');
@@ -234,4 +236,39 @@ test('RESP-01/Phase1 docs: safety gate, Desktop reflow, one width table, INTERPO
   assert.ok(template.includes('Environment Safety Gate (Step 0)'), 'template safety gate field missing');
   assert.ok(template.includes('Coverage (%)'), 'template coverage column missing');
   assert.ok(!template.includes('fluid-interpolation `N/A`'), 'template still logs skipped widths as N/A');
+});
+
+test('ARCH v1.3.0: five-part structure is wired from SKILL.md and old paths are stubs', () => {
+  const skill = fs.readFileSync(path.join(root, 'SKILL.md'), 'utf8');
+  const parts = [
+    'references/rules/mcui-craft-floor.md',
+    'references/rules/mcui-gap-closure-rules.md',
+    'references/rules/mcui-surface-modules.md',
+    'references/audit/mcui-audit-procedure.md',
+    'references/solution/mcui-solution-recipes.md',
+    'references/verify/mcui-verify-procedure.md',
+  ];
+  for (const p of parts) {
+    assert.ok(fs.existsSync(path.join(root, p)), `missing part file: ${p}`);
+    assert.ok(skill.includes(p), `SKILL.md router does not reference ${p}`);
+  }
+  for (const p of ['mcui-01-product-trust-discovery.md', 'mcui-02-taste-visual-direction.md',
+    'mcui-03-figma-mcp-workflow.md', 'mcui-04-motion-interaction-craft.md']) {
+    assert.ok(fs.existsSync(path.join(root, 'references', 'guidance', p)), `missing guidance playbook: ${p}`);
+  }
+  // Thresholds extracted verbatim into Part 2 / Part 3 (not lost in the split).
+  const craft = fs.readFileSync(path.join(root, 'references', 'rules', 'mcui-craft-floor.md'), 'utf8');
+  assert.ok(craft.includes('[REQ 1.4.3/1.4.11/1.4.1]'), 'craft floor contrast rule missing from Part 2');
+  const audit = fs.readFileSync(path.join(root, 'references', 'audit', 'mcui-audit-procedure.md'), 'utf8');
+  assert.ok(audit.includes('4-Layer Hidden') || audit.includes('4-Layer'), 'hunter missing from Part 3');
+  assert.ok(audit.includes('FALLBACK_FULL'), 'fallback sweep missing from Part 3');
+  const verify = fs.readFileSync(path.join(root, 'references', 'verify', 'mcui-verify-procedure.md'), 'utf8');
+  assert.ok(verify.includes('UNVERIFIED_NEEDS_INTERACTION'), 'verify evidence rules missing from Part 5');
+  const solution = fs.readFileSync(path.join(root, 'references', 'solution', 'mcui-solution-recipes.md'), 'utf8');
+  assert.ok(solution.includes('MCUI-KB') && solution.includes('MCUI-FM'), 'solution recipes missing rule families');
+  // Pre-restructure paths remain as short redirect stubs, not duplicate content.
+  for (const stub of ['references/mcui-gap-closure-rules.md', 'references/mcui-surface-modules.md']) {
+    const text = fs.readFileSync(path.join(root, stub), 'utf8');
+    assert.ok(text.length < 500 && text.includes('Moved'), `${stub} is not a short redirect stub`);
+  }
 });

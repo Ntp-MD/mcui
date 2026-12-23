@@ -4,7 +4,7 @@
  *   window.__runModCraftProbe({ profile: 'Full' | 'Desktop' | 'Mobile+Tablet' })
  *
  * Implements the Area 9 false-positive guards from
- * references/mcui-gap-closure-rules.md:
+ * references/rules/mcui-gap-closure-rules.md (Part 2 — Rules):
  *  1. Target size uses the input + <label> bounding union, so visually
  *     hidden native inputs under styled labels are not false FAILs.
  *     Visually hidden inputs (off-screen, opacity 0, sr-only clipped,
