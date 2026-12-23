@@ -176,6 +176,7 @@ test('RESP-02: responsivePlan extracts px/em/range breakpoints and suggests anch
   assert.deepEqual(Array.from(plan.detectedBreakpoints), [600, 700, 768]);
   assert.ok(plan.suggestedWidths.includes(599), `b-1 edge missing: ${plan.suggestedWidths}`);
   assert.ok(plan.suggestedWidths.includes(600), `b edge missing: ${plan.suggestedWidths}`);
+  assert.ok(plan.suggestedWidths.includes(1366), `profile top end missing: ${plan.suggestedWidths}`);
   assert.equal(plan.inaccessibleStylesheetCount, 0);
   assert.equal(plan.extractionComplete, true);
   assert.equal(plan.fastPathEligible, true);
@@ -205,7 +206,7 @@ test('RESP-02: Desktop anchors are 1024/1920 and out-of-profile breakpoints are 
   const plan = result.details.responsivePlan;
   assert.deepEqual(Array.from(plan.anchorWidths), [1024, 1920]);
   assert.deepEqual(Array.from(plan.detectedBreakpoints), []);
-  assert.deepEqual(Array.from(plan.suggestedWidths), [1024, 1920]);
+  assert.deepEqual(Array.from(plan.suggestedWidths), [1024, 1920, 2560]);
 });
 
 test('BUG-06/07: no internal project names in pack playbooks; SC 2.2.1 is level A', () => {
@@ -217,4 +218,20 @@ test('BUG-06/07: no internal project names in pack playbooks; SC 2.2.1 is level 
   const rules = fs.readFileSync(path.join(root, 'references', 'mcui-gap-closure-rules.md'), 'utf8');
   assert.ok(rules.includes('SC 2.2.1 (A)'));
   assert.ok(!rules.includes('SC 2.2.1 (AA)'));
+});
+
+test('RESP-01/Phase1 docs: safety gate, Desktop reflow, one width table, INTERPOLATED, coverage', () => {
+  const skill = fs.readFileSync(path.join(root, 'SKILL.md'), 'utf8');
+  assert.ok(skill.includes('Use when designing, building, reviewing, or auditing web UI'), 'description must state when to use the skill');
+  assert.ok(skill.includes('Environment safety gate'), 'step 0 safety gate missing');
+  assert.ok(skill.includes('[REQ 1.4.10]') && skill.includes('400% zoom'), 'Desktop 1.4.10 reflow rule missing');
+  assert.ok(skill.includes('`PROBE_ANCHORS`') && skill.includes('`HUNT_WIDTHS`'), 'named width sets missing');
+  assert.ok(skill.includes('`INTERPOLATED'), 'INTERPOLATED ledger status missing');
+  assert.ok(!skill.includes('N/A — fluid interpolation'), 'skipped in-profile widths must not be logged as N/A');
+  assert.ok(skill.includes('Coverage = (PASS + FAIL) / (PASS + FAIL + UNVERIFIED)'), 'coverage formula missing');
+  assert.ok(skill.includes('[CONV-TOUCH-44/48]'), 'touch target house-rule tag missing');
+  const template = fs.readFileSync(path.join(root, 'assets', 'mcui-audit-report-template.md'), 'utf8');
+  assert.ok(template.includes('Environment Safety Gate (Step 0)'), 'template safety gate field missing');
+  assert.ok(template.includes('Coverage (%)'), 'template coverage column missing');
+  assert.ok(!template.includes('fluid-interpolation `N/A`'), 'template still logs skipped widths as N/A');
 });

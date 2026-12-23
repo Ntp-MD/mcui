@@ -38,7 +38,9 @@
  * of inaccessible stylesheets, and rigid suspects (hardcoded
  * min-width, unclipped nowrap, flex-nowrap rows whose non-shrinking
  * children sum past the profile floor). suggestedWidths = anchors +
- * breakpoint edges (b-1 and b). The plan is advisory only: it never
+ * breakpoint edges (b-1 and b) + the profile top width (1366
+ * Mobile+Tablet, 2560 otherwise), so the top layout range is tested
+ * at its wide end (MCUI-RESP-01 both-ends rule). The plan is advisory only: it never
  * suppresses a violation, and fast-path sampling is eligible only
  * when extraction is complete and no container breakpoints exist.
  */
@@ -709,7 +711,7 @@ window.__runModCraftProbe = function runModCraftProbe(options = {}) {
     if (b - 1 >= responsiveMinWidth) inflectionWidths.add(b - 1);
     inflectionWidths.add(b);
   });
-  const suggestedWidths = Array.from(new Set([...anchorWidths, ...inflectionWidths]))
+  const suggestedWidths = Array.from(new Set([...anchorWidths, responsiveMaxWidth, ...inflectionWidths]))
     .filter((w) => w >= responsiveMinWidth && w <= responsiveMaxWidth)
     .sort((a, b) => a - b);
   const responsivePlan = {
@@ -724,7 +726,7 @@ window.__runModCraftProbe = function runModCraftProbe(options = {}) {
     rigidSuspectCount: rigidSuspects.length,
     rigidSuspects: rigidSuspects.slice(0, 25),
     suggestedWidths,
-    note: 'em/rem breakpoints converted at 16px per unit; verify against the root font-size. @container breakpoints size to their component, not the viewport, so they block the fast path instead of becoming suggestedWidths. Fast path also requires rigidSuspectCount === 0 (see SKILL.md section 3); when extraction is incomplete, fall back to the fixed sweep lists.'
+    note: 'em/rem breakpoints converted at 16px per unit; verify against the root font-size. @container breakpoints size to their component, not the viewport, so they block the fast path instead of becoming suggestedWidths. suggestedWidths includes the profile top width so the top layout range is tested at its wide end. Fast path also requires rigidSuspectCount === 0 (see SKILL.md §RESP-01); when extraction is incomplete, fall back to the fixed sweep lists.'
   };
 
   // Guard 6: interaction-only criteria are manual, never silent PASS
