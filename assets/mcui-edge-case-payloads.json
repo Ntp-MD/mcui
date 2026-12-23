@@ -1,0 +1,41 @@
+{
+  "meta": {
+    "purpose": "Synthetic disposable probes for Mod Craft UI Trigger Group 1 & Group 3",
+    "safetyRule": "Use only in local/staging or non-destructive preview inputs; revert or delete synthetic records after probing."
+  },
+  "typographyAndScripts": {
+    "thaiStackedDiacritics": "พี่ผู้หญิงชี้ที่กุฏิ้ำปู๋ญี่ฟื้นฟูสิทธิ์ขั้นสูงสุด",
+    "vietnameseStackedMarks": "Nguyễn Thị Hồng Hạnh — Kiểm tra hiển thị dấu tiếng Việt",
+    "arabicRtlMixed": "مشروع تحديث النظام ٢٠٢٦ — Invoice #INV-9042 (USD 14,500.00)",
+    "cjkDenseNoSpaces": "東京都渋谷区神南一丁目十九番十一号パークウェースクエア二階システム管理部",
+    "i18nExpansionGerman40Pct": "Benutzerberechtigungskonfigurationsverwaltungsübersicht"
+  },
+  "overflowAndTruncation": {
+    "unbroken120CharToken": "https://staging-admin-portal.internal.example.org/workspaces/ws_01J9X8K7M6N5P4Q3R2S1T0V9W8/webhooks/whsec_9f8e7d6c5b4a3210fedcba9876543210",
+    "longMiddleTruncateFilename": "2026-Q4-Consolidated-Enterprise-Security-Compliance-Audit-Evidence-Final-v12-Signed.pdf",
+    "longMiddleTruncateEmail": "christopher.alexander.montgomery-fitzwilliam+enterprise-billing@subdomain.organization-example.co.uk",
+    "longResourceId": "arn:aws:iam::123456789012:role/service-role/ModCraftAutomatedCrossRegionReplicationAuditorRole"
+  },
+  "pasteAndInputHygiene": {
+    "paddedOtpWithSpaces": "  482 910  ",
+    "formattedPhonePaste": "+66 (081) 234-5678 ",
+    "whitespacePaddedEmail": "   admin.user@example.com\n",
+    "imeCompositionProbeNote": "Type Thai/Japanese/Chinese characters using OS IME and press Enter to confirm candidate; form/chat MUST NOT submit while event.isComposing is true."
+  },
+  "numericAndChartExtremes": {
+    "zero": 0,
+    "singular": 1,
+    "negativeDelta": -99.98,
+    "largeCompact": 14892340.75,
+    "highPrecisionCurrency": "฿1,234,567,890.50",
+    "missingNullDisplayExpected": "—"
+  },
+  "collectionBoundaryCounts": {
+    "firstRunEmpty": 0,
+    "filteredNoMatchEmpty": 0,
+    "singularAndLastOwnerLock": 1,
+    "chipOverflowTrigger": 12,
+    "paginationTrigger": 55,
+    "virtualizationStress": 10000
+  }
+}

@@ -1,0 +1,68 @@
+# UI Craft & Compliance Audit Report — [Target Screen / App Name]
+
+## 1. Audit Summary
+- **Audit Depth:** `Standard` | `Full Compliance`
+- **Viewport Profile:** `Full (320–2560px)` | `Desktop (1024–2560px)` | `Mobile+Tablet (320–1366px)`
+- **Input Type & Verification Scope:** `Live DOM + Source` | `Live DOM Only` | `Source Only` | `Static Screenshots`
+- **Active Surface Modules:** `[A: Overlays] [B: KPIs/Charts] [C: Tables] [D: Forms/Admin] [E: System States] [F: AI/Chat]` (Mark absent modules `N/A`)
+- **Unverified / Blocked Constraints:** [List anything blocked by auth, missing live runtime, or mocked APIs]
+- **Release Readiness Verdict:** `READY` | `CONDITIONAL (No P0, P1 fixes required)` | `BLOCKED (P0 FAIL or critical UNVERIFIED present)`
+
+---
+
+## 2. Hidden & Conditional Surface Manifest (4-Layer Hunter)
+> Rule: Every conditional branch found in code or DOM MUST be listed. Unexercised branches MUST be marked `UNVERIFIED` with exact reason—never omitted or counted as `PASS`. In `Full Compliance`, `inspected == inventoried` is mandatory.
+
+| Surface / Conditional Branch | Hunter Layer (1–4) | Trigger Condition | Max Overlay Depth | Tested Widths | Verdict (`PASS` / `FAIL` / `UNVERIFIED` / `N/A`) & Measured Evidence |
+|---|---|---|---|---|---|
+| [e.g., User Role Dropdown -> Custom Permissions Modal] | Layer 1 & 4 | Click `#role-select` -> Choose `Custom` | Depth 2 | `1440, 1024` | `PASS` — Portal escapes overflow, `Esc` closes modal only, focus returns to trigger |
+| [e.g., Table Bulk Action Bar] | Layer 2 | Select `>= 1` row + `Select all 247` | Depth 1 (Sticky) | `1440, 768, 390` | `FAIL (P1)` — Covers pagination controls at `390px`; usable height drops to `44%` |
+| [e.g., Billing Quota Reached Banner] | Layer 3 | `seatUsage >= seatLimit` | Depth 1 | `N/A` | `UNVERIFIED` — Staging account locked to Enterprise unlimited tier |
+
+- **Hunter Totals:** Inventoried: `[X]` | Inspected: `[Y]` | Passed: `[P]` | Failed: `[F]` | Unverified: `[U]`
+
+---
+
+## 3. Domain Coverage & Score Ledger (`Full Compliance` Mode)
+> Formula: `Score = PASS / (PASS + FAIL) * 100%`. Report `N/A` (including Viewport Profile exclusions) and `UNVERIFIED` separately.
+
+| Audit Domain | PASS | FAIL | UNVERIFIED | N/A (Profile / Absent) | Score (%) | Blocking Gate Status |
+|---|---|---|---|---|---|---|
+| 1. Visual System & Optical Geometry | 0 | 0 | 0 | 0 | —% | `CLEAR` / `BLOCKED` |
+| 2. Navigation, Layout & Overlays | 0 | 0 | 0 | 0 | —% | `CLEAR` / `BLOCKED` |
+| 3. Interactive Components & Hidden UI | 0 | 0 | 0 | 0 | —% | `CLEAR` / `BLOCKED` |
+| 4. Forms, Data & Content Edge Cases | 0 | 0 | 0 | 0 | —% | `CLEAR` / `BLOCKED` |
+| 5. Responsive, Viewport & Pointer Ergonomics | 0 | 0 | 0 | 0 | —% | `CLEAR` / `BLOCKED` |
+| 6. Accessibility, Motion & Performance | 0 | 0 | 0 | 0 | —% | `CLEAR` / `BLOCKED` |
+| 7. Governance, Privacy & Trust | 0 | 0 | 0 | 0 | —% | `CLEAR` / `BLOCKED` |
+| **OVERALL TOTAL** | **0** | **0** | **0** | **0** | **—%** | **`READY` / `BLOCKED`** |
+
+---
+
+## 4. Prioritized Defects (`P0` → `Low`)
+
+### [P0 | P1 | P2 | Low] — [Short Defect Title]
+- **Domain & Module:** Domain `[1–7]` / Module `[A–F or Craft Floor]`
+- **Location / Selector:** `[exact CSS selector or file:line]`
+- **Context:** Profile `[Full/Desktop/Mobile+Tablet]` | Viewport `[width × height]` | Theme `[Light/Dark]` | Locale `[th/en/...]`
+- **Measured Evidence:** [Exact pixel size, contrast ratio, overflow px, or DOM behavior observed]
+- **Concrete Fix:** [Exact CSS/HTML/JS token or structural fix required]
+
+---
+
+## 5. 5-Group Trigger Matrix & Automated Probe Summary
+
+| Verification Group | Verdict | Measured Evidence / Probe Output |
+|---|---|---|
+| 1. Direct (Click, Tab walk, Esc, IME `Enter`, Autofill, Paste) | `PASS` / `FAIL` / `UNVERIFIED` | [e.g., Live Tab walk verified 28 stops; Thai IME `isComposing` safe] |
+| 2. Sequence & State (Bulk bar, Dirty guard, Deep-link reload, Undo) | `PASS` / `FAIL` / `UNVERIFIED` | [e.g., Cold reload on `?status=pending&page=2` preserves state] |
+| 3. Data & Overflow (`0`, `1`, `50+`, `10k`, `120-char`, Tall diacritics) | `PASS` / `FAIL` / `UNVERIFIED` | [e.g., Thai stacked marks clipped by `2px` inside `.status-pill`] |
+| 4. Network & Async (`>500ms` skeleton, Race switch, `4xx/429/500`) | `PASS` / `FAIL` / `UNVERIFIED` | [e.g., Rapid tab switch aborts stale fetch cleanly; `CLS = 0.02`] |
+| 5. Viewport & Scroll Sweep (`__runModCraftProbe` summary) | `PASS` / `FAIL` / `UNVERIFIED` | [e.g., Sweep complete; `0` overflow, usable sticky height `68%`] |
+
+---
+
+## 6. Top 3 Quick Wins
+1. **[Quick Win 1 — High impact / low effort]:** [Selector + 1-line fix]
+2. **[Quick Win 2 — High impact / low effort]:** [Selector + 1-line fix]
+3. **[Quick Win 3 — High impact / low effort]:** [Selector + 1-line fix]
