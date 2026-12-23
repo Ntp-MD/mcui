@@ -2,6 +2,8 @@
 
 Load and evaluate **only** the modules present in the target interface. Mark absent modules or profile-excluded rules as `N/A` with reason.
 
+For normative detail behind these modules (form geometry/semantics, composite-widget keyboard maps, focus obscuration and text spacing, specialized surfaces, chart/table equivalents, media/locale/bidi, progress/timeouts/motion, probe false-positive guards, and the atomic Rule IDs for scoring), also load **`mcui-gap-closure-rules.md`** in this folder and apply its Area 1–9 thresholds. Where this file and the gap-closure rules overlap, the gap-closure rule is the normative source.
+
 ---
 
 ## Module A: Components, Navigation & Overlays
